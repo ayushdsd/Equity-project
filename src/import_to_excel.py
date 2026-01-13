@@ -71,10 +71,71 @@ def import_company_data(excel_file, csv_file, sheet_name):
             else:
                 ws.cell(row=excel_row, column=col_idx, value=None)
     
+    # Fill Key Ratios section (rows 17-21 correspond to data rows 7-11)
+    # Key Ratios start at row 17, data starts at row 7
+    ratios_start_row = 17
+    
+    for idx, row_data in df.iterrows():
+        data_row = start_row + idx
+        ratio_row = ratios_start_row + idx
+        
+        # Skip if we've gone past available data rows
+        if data_row > 11:  # Excel data goes up to row 11
+            break
+        
+        # Year (Column A) - reference formula
+        ws.cell(row=ratio_row, column=1, value=f'=A{data_row}')
+        
+        # Gross Margin (Column B) = (Revenue - COGS) / Revenue
+        revenue = row_data.get('Revenue')
+        cogs = row_data.get('COGS')
+        if pd.notna(revenue) and pd.notna(cogs) and revenue != 0:
+            ws.cell(row=ratio_row, column=2, value=f'=(B{data_row}-C{data_row})/B{data_row}')
+        else:
+            ws.cell(row=ratio_row, column=2, value=None)
+        
+        # EBIT Margin (Column C) = EBIT / Revenue
+        ebit = row_data.get('EBIT')
+        if pd.notna(revenue) and pd.notna(ebit) and revenue != 0:
+            ws.cell(row=ratio_row, column=3, value=f'=G{data_row}/B{data_row}')
+        else:
+            ws.cell(row=ratio_row, column=3, value=None)
+        
+        # PAT Margin (Column D) = PAT / Revenue
+        pat = row_data.get('PAT')
+        if pd.notna(revenue) and pd.notna(pat) and revenue != 0:
+            ws.cell(row=ratio_row, column=4, value=f'=J{data_row}/B{data_row}')
+        else:
+            ws.cell(row=ratio_row, column=4, value=None)
+        
+        # Revenue YoY (Column E) = (Current Revenue / Previous Revenue) - 1
+        if idx > 0:  # Can't calculate YoY for first year
+            prev_data_row = start_row + idx - 1
+            if pd.notna(revenue):
+                ws.cell(row=ratio_row, column=5, value=f'=(B{data_row}/B{prev_data_row})-1')
+            else:
+                ws.cell(row=ratio_row, column=5, value=None)
+        else:
+            ws.cell(row=ratio_row, column=5, value=None)
+        
+        # ROE (proxy) (Column F) = PAT / (0.5 * Revenue)
+        if pd.notna(revenue) and pd.notna(pat) and revenue != 0:
+            ws.cell(row=ratio_row, column=6, value=f'=J{data_row}/(0.5*B{data_row})')
+        else:
+            ws.cell(row=ratio_row, column=6, value=None)
+        
+        # P/E (Column G) = Price / (PAT / Shares_Cr)
+        price = row_data.get('Price')
+        shares = row_data.get('Shares_Cr')
+        if pd.notna(pat) and pd.notna(shares) and pd.notna(price) and pat != 0 and shares != 0:
+            ws.cell(row=ratio_row, column=7, value=f'=L{data_row}/(J{data_row}/K{data_row})')
+        else:
+            ws.cell(row=ratio_row, column=7, value=None)
+    
     wb.save(excel_file)
     wb.close()
     
-    print(f"[OK] Imported {len(df)} years of data for {sheet_name}")
+    print(f"[OK] Imported {len(df)} years of data and calculated key ratios for {sheet_name}")
     return True
 
 def main():
